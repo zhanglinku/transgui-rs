@@ -2,6 +2,8 @@
 
 **A modern, native Transmission client built with pure Rust + GPUI.**
 
+<img width="1322" height="821" alt="image" src="https://github.com/user-attachments/assets/f5c6452f-5f6b-4195-b367-d5267f931695" />
+<img width="1322" height="821" alt="image" src="https://github.com/user-attachments/assets/57ebb06c-65e1-4917-be35-98fc17716f43" />
 基于 **纯 Rust + GPUI** 打造的现代原生 Transmission 远程客户端。
 
 [![Rust](https://img.shields.io/badge/Rust-stable-orange?logo=rust)](https://www.rust-lang.org/)
