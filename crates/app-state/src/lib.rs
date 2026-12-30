@@ -1304,7 +1304,7 @@ Folder0=/downloads/Pt
 Folder1=/downloads/VV
 
 [Connection.Beelink]
-Host=192.168.1.100
+Host=192.168.1.101
 Port=9091
 UseSSL=1
 "#;
