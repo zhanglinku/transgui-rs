@@ -2107,6 +2107,19 @@ impl TransguiWindow {
                 PathBuf::from(&local_dir)
             };
             let res = if target.is_file() {
+                #[cfg(target_os = "windows")]
+                let mut cmd = {
+                    use std::os::windows::process::CommandExt;
+                    let mut c = std::process::Command::new("cmd");
+                    c.creation_flags(0x0800_0000);
+                    c
+                };
+                #[cfg(target_os = "windows")]
+                {
+                    cmd.args(["/C", "start", "", &target.display().to_string()]);
+                    cmd.spawn()
+                }
+                #[cfg(not(target_os = "windows"))]
                 std::process::Command::new("cmd")
                     .args(["/C", "start", "", &target.display().to_string()])
                     .spawn()
@@ -2924,14 +2937,7 @@ impl TransguiWindow {
 
     pub fn open_external_url(&mut self, url: &str, cx: &mut gpui::Context<Self>) {
         self.active_top_menu = None;
-        #[cfg(target_os = "windows")]
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", url])
-            .spawn();
-        #[cfg(target_os = "macos")]
-        let _ = std::process::Command::new("open").arg(url).spawn();
-        #[cfg(all(unix, not(target_os = "macos")))]
-        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+        cx.open_url(url);
         cx.notify();
     }
 
