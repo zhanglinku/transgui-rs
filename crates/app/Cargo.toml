@@ -1,0 +1,22 @@
+[package]
+name = "transgui-rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+core-model = { workspace = true }
+rpc-core = { workspace = true }
+app-state = { workspace = true }
+ui-kit = { workspace = true }
+ui-views = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+gpui = { workspace = true }
+gpui_platform = { workspace = true }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

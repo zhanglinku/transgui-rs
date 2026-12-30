@@ -1,0 +1,15 @@
+[package]
+name = "ui-views"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+core-model = { workspace = true }
+app-state = { workspace = true }
+ui-kit = { workspace = true }
+gpui = { workspace = true }
+rpc-core = { workspace = true }
+tokio = { workspace = true }
+serde_json = { workspace = true }

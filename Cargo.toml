@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core-model",
+    "crates/rpc-core",
+    "crates/app-state",
+    "crates/ui-kit",
+    "crates/ui-views",
+    "crates/app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["transgui-rs contributors"]
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.43", features = ["rt-multi-thread", "macros", "sync", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+base64 = "0.22"
+flate2 = "1.2"
+toml = "0.8"
+directories = "6.0"
+# UI 框架：在 Antigravity IDE 编译时请按本机 MSVC + Windows SDK 环境拉取最新稳定 GPUI 版本
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+
+core-model = { path = "crates/core-model" }
+rpc-core = { path = "crates/rpc-core" }
+app-state = { path = "crates/app-state" }
+ui-kit = { path = "crates/ui-kit" }
+ui-views = { path = "crates/ui-views" }
+
+# 让 dev 模式下的 GPUI / Taffy / DirectX / 文本排版等三方依赖也开启 O2 优化，拖动与滚动直接跑满显示器刷新率
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
