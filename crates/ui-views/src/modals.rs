@@ -3550,10 +3550,13 @@ impl TransguiWindow {
                 .on_mouse_down(
                     gpui::MouseButton::Left,
                     cx.listener(|this, _, _, cx| {
-                        this.modal = ActiveModal::None;
-                        this.active_input = ActiveInput::None;
                         this.text_edit.borrow_mut().dragging = None;
-                        cx.notify();
+                        // 仅允许纯信息展示弹窗点击空白遮罩关闭；添加种子与所有表单弹窗需点「取消」或按 Esc 关闭，防止误点丢失输入
+                        if matches!(this.modal, ActiveModal::About | ActiveModal::Shortcuts) {
+                            this.modal = ActiveModal::None;
+                            this.active_input = ActiveInput::None;
+                            cx.notify();
+                        }
                     }),
                 )
                 .child(dialog)
