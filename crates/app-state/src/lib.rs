@@ -62,6 +62,15 @@ pub mod format {
         )
     }
 
+    /// 表格剩余时间格式化：未知（<0）时留空，避免满屏 `∞`
+    pub fn format_eta_table(eta_seconds: i64) -> String {
+        if eta_seconds < 0 {
+            String::new()
+        } else {
+            format_eta(eta_seconds)
+        }
+    }
+
     /// 分享率，保留 2 位小数；NaN 显示 `—`，负数（无限）显示 `∞`
     pub fn format_ratio(ratio: f32) -> String {
         if ratio.is_nan() {
@@ -89,20 +98,17 @@ pub mod format {
         }
     }
 
-    /// 表格速度格式化：0 显示为 `0 KB/s`，>=100 KB/s 整数化更利落
+    /// 表格速度格式化：0 速留空让活跃任务一目了然；低于 1 KB/s 统一显示 `0.x KB/s`（不显示 B/s）
     pub fn format_speed_table(bytes_per_sec: u64) -> String {
         if bytes_per_sec == 0 {
-            return "0 KB/s".to_string();
-        }
-        if bytes_per_sec < 1024 {
-            return format!("{} B/s", bytes_per_sec);
+            return String::new();
         }
         let kb = bytes_per_sec as f64 / 1024.0;
         if kb < 1024.0 {
             if kb >= 100.0 {
                 format!("{:.0} KB/s", kb)
             } else {
-                format!("{:.1} KB/s", kb)
+                format!("{:.1} KB/s", kb.max(0.1))
             }
         } else {
             let mb = kb / 1024.0;
@@ -267,7 +273,7 @@ impl Default for AppConfig {
             default_dark_variant: DefaultDarkVariant::Linear,
             poll_interval_ms: 2000,
             minimized_poll_interval_ms: 20_000,
-            inspector_height_px: 220.0,
+            inspector_height_px: 238.0,
             profiles: vec![ServerProfile::default()],
             active_profile_id: "home".to_string(),
             use_avg_speed_eta: true,
@@ -1194,6 +1200,14 @@ mod tests {
         assert_eq!(format::format_speed(0), "0 B/s");
         assert_eq!(format::format_speed(1024), "1.0 KB/s");
         assert_eq!(format::format_speed(1024 * 1024 / 2), "512.0 KB/s");
+
+        assert_eq!(format::format_speed_table(0), "");
+        assert_eq!(format::format_speed_table(500), "0.5 KB/s");
+        assert_eq!(format::format_speed_table(1024), "1.0 KB/s");
+        assert_eq!(format::format_speed_table(1024 * 1024), "1.00 MB/s");
+
+        assert_eq!(format::format_eta_table(-1), "");
+        assert_eq!(format::format_eta_table(60), "1m 0s");
 
         assert_eq!(format::format_eta(-1), "∞");
         assert_eq!(format::format_eta(0), "0s");

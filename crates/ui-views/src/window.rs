@@ -378,6 +378,8 @@ pub struct TransguiWindow {
     pub rpc_client: TransmissionClient,
     /// 连续轮询失败次数（防止偶发抖动立刻闪烁 Offline）
     pub consecutive_poll_errors: u32,
+    /// 下载/上传速度历史（用于速度曲线图），固定保留最近若干次轮询采样
+    pub speed_history: std::collections::VecDeque<(u64, u64)>,
 }
 
 impl TransguiWindow {
@@ -442,6 +444,7 @@ impl TransguiWindow {
             poll_generation: 0,
             rpc_client,
             consecutive_poll_errors: 0,
+            speed_history: std::collections::VecDeque::from(vec![(0, 0); 32]),
         };
 
         if !initial_items.is_empty() {
@@ -586,6 +589,11 @@ impl TransguiWindow {
                 self.state.free_space_bytes = snapshot.free_space_bytes;
                 self.state.connected = true;
                 self.state.last_error = None;
+                let (dl_now, ul_now) = self.state.total_speeds();
+                if self.speed_history.len() >= 36 {
+                    self.speed_history.pop_front();
+                }
+                self.speed_history.push_back((dl_now, ul_now));
                 // 冷启动双击 .torrent 时，首次轮询完成后若下载目录为空则自动填入服务器默认目录
                 if !session_dl_dir.is_empty() {
                     if let ActiveModal::AddTorrent { download_dir, .. } = &mut self.modal {
@@ -655,6 +663,7 @@ impl TransguiWindow {
         self.state.session_info = None;
         self.state.session_stats = None;
         self.state.free_space_bytes = None;
+        self.speed_history = std::collections::VecDeque::from(vec![(0, 0); 32]);
         self.state.folder_filter = None;
         self.state.tracker_filter = None;
         self.state.label_filter = None;
@@ -678,6 +687,7 @@ impl TransguiWindow {
         self.state.session_info = None;
         self.state.session_stats = None;
         self.state.free_space_bytes = None;
+        self.speed_history = std::collections::VecDeque::from(vec![(0, 0); 32]);
         self.poll_generation = self.poll_generation.wrapping_add(1);
         self.status_message = Some(tr(self.lang(), "Disconnected", "已断开连接").into());
         cx.notify();
@@ -4495,13 +4505,16 @@ impl TransguiWindow {
         cx: &mut gpui::Context<Self>,
     ) -> impl IntoElement {
         let lang = self.lang();
-        let logo = render_ui_icon(
-            UiIcon::AppLogo,
-            theme.accent_primary,
-            15.0,
-            &mut self.icon_cache,
-            cx,
-        );
+        static APP_ICON: std::sync::OnceLock<std::sync::Arc<gpui::Image>> =
+            std::sync::OnceLock::new();
+        let app_icon = APP_ICON
+            .get_or_init(|| {
+                std::sync::Arc::new(gpui::Image::from_bytes(
+                    gpui::ImageFormat::Png,
+                    include_bytes!("../../../assets/app-icon.png").to_vec(),
+                ))
+            })
+            .clone();
         let min_icon =
             render_ui_icon(UiIcon::WinMin, theme.text_muted, 13.0, &mut self.icon_cache, cx);
         let max_icon =
@@ -4519,7 +4532,7 @@ impl TransguiWindow {
         } else {
             Some(
                 div()
-                    .h_full()
+                    .h(px(34.0))
                     .flex()
                     .flex_row()
                     .items_center()
@@ -4571,9 +4584,9 @@ impl TransguiWindow {
         let active_menu = self.active_top_menu;
         let menu_items = [
             (TopMenu::Torrent, "menu-bar-torrent", "Torrent"),
-            (TopMenu::View, "menu-bar-view", tr(lang, "View", "查看(V)")),
-            (TopMenu::Tools, "menu-bar-tools", tr(lang, "Tools", "工具(O)")),
-            (TopMenu::Help, "menu-bar-help", tr(lang, "Help", "帮助(H)")),
+            (TopMenu::View, "menu-bar-view", tr(lang, "View", "查看")),
+            (TopMenu::Tools, "menu-bar-tools", tr(lang, "Tools", "工具")),
+            (TopMenu::Help, "menu-bar-help", tr(lang, "Help", "帮助")),
         ];
 
         let menubar = div()
@@ -4585,13 +4598,13 @@ impl TransguiWindow {
                 let open = active_menu == Some(kind);
                 div()
                     .id(id)
-                    .h(px(24.0))
-                    .px(px(9.0))
-                    .rounded(px(5.0))
+                    .h(px(20.0))
+                    .px(px(6.0))
+                    .rounded(px(4.0))
                     .flex()
                     .items_center()
                     .cursor_pointer()
-                    .text_size(px(12.0))
+                    .text_size(px(11.5))
                     .bg(if open {
                         theme.bg_row_selected_color()
                     } else {
@@ -4624,8 +4637,10 @@ impl TransguiWindow {
                     .child(label)
             }));
 
+        let center_pill = self.render_center_toolbar_pill(theme, cx);
+
         div()
-            .h(px(34.0))
+            .h(px(86.0))
             .w_full()
             .flex_shrink_0()
             .bg(theme.bg_canvas_color())
@@ -4636,50 +4651,71 @@ impl TransguiWindow {
             .child(
                 div()
                     .h_full()
+                    .pt(px(12.0))
                     .pl(if cfg!(target_os = "macos") {
                         px(76.0)
                     } else {
-                        px(12.0)
+                        px(14.0)
                     })
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(px(8.0))
+                    .gap(px(10.0))
+                    .flex_shrink_0()
                     .child(
                         div()
-                            .id("titlebar-brand")
-                            .h_full()
+                            .id("titlebar-logo-badge")
+                            .size(px(34.0))
                             .flex()
-                            .flex_row()
                             .items_center()
-                            .gap(px(8.0))
+                            .justify_center()
+                            .flex_shrink_0()
                             .window_control_area(WindowControlArea::Drag)
-                            .child(logo)
+                            .child(gpui::img(app_icon).size(px(34.0))),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .justify_center()
+                            .gap(px(1.0))
                             .child(
                                 div()
-                                    .text_size(px(12.0))
-                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .id("titlebar-brand")
+                                    .px(px(6.0))
+                                    .text_size(px(14.5))
+                                    .font_weight(gpui::FontWeight::BOLD)
                                     .text_color(theme.text_primary_color())
+                                    .window_control_area(WindowControlArea::Drag)
                                     .child("TransGUI RS"),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .w(px(1.0))
-                            .h(px(14.0))
-                            .mx(px(4.0))
-                            .bg(theme.border_subtle_color().alpha(0.75)),
-                    )
-                    .child(menubar),
+                            )
+                            .child(menubar),
+                    ),
             )
             .child(
                 div()
-                    .id("titlebar-drag-area")
+                    .id("titlebar-drag-left")
                     .flex_1()
                     .h_full()
                     .window_control_area(WindowControlArea::Drag),
             )
-            .when_some(win_buttons, |d, b| d.child(b))
+            .child(div().pt(px(12.0)).flex_shrink_0().child(center_pill))
+            .child(
+                div()
+                    .id("titlebar-drag-right")
+                    .flex_1()
+                    .h_full()
+                    .window_control_area(WindowControlArea::Drag),
+            )
+            .child(
+                div()
+                    .h_full()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .flex_shrink_0()
+                    .when_some(win_buttons, |d, b| d.child(b)),
+            )
     }
 }
 
@@ -4709,6 +4745,15 @@ impl Render for TransguiWindow {
             .text_size(px(13.0))
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::handle_key_down))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if this.active_input == ActiveInput::Search {
+                        this.active_input = ActiveInput::None;
+                        cx.notify();
+                    }
+                }),
+            )
             .on_mouse_move(cx.listener(Self::handle_mouse_move))
             .on_mouse_up(gpui::MouseButton::Left, cx.listener(Self::handle_mouse_up))
             .on_mouse_up_out(gpui::MouseButton::Left, cx.listener(Self::handle_mouse_up));
@@ -4718,7 +4763,6 @@ impl Render for TransguiWindow {
         }
 
         root = root.child(self.render_titlebar(&theme, cx));
-        root = root.child(self.render_toolbar(&theme, cx));
 
         let mut right_pane = div()
             .flex()
@@ -4739,7 +4783,8 @@ impl Render for TransguiWindow {
             .min_h_0()
             .overflow_hidden()
             .px(px(12.0))
-            .py(px(10.0))
+            .pt(px(0.0))
+            .pb(px(10.0))
             .gap(px(12.0));
         if show_filter {
             middle = middle.child(self.render_sidebar(&theme, cx));

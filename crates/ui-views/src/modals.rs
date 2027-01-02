@@ -2246,7 +2246,7 @@ impl TransguiWindow {
                     .flex_col()
                     .gap(px(12.0))
                     .on_click(|_, _, cx| cx.stop_propagation())
-                    .child(title("TransGUI RS v0.1.0 · MIT License"))
+                    .child(title("TransGUI RS v0.2.0 · MIT License"))
                     .child(
                         div()
                             .text_size(px(12.5))

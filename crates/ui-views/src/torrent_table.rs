@@ -8,7 +8,7 @@ use ui_kit::{
 };
 
 use app_state::format::{
-    format_eta, format_percent_compact, format_ratio, format_size_smart, format_speed_table,
+    format_eta_table, format_percent_compact, format_ratio, format_size_smart, format_speed_table,
     format_timestamp,
 };
 use core_model::{ColumnConfig, SortColumn, UiLanguage};
@@ -289,15 +289,15 @@ impl TransguiWindow {
                         let mut row = div()
                             .id(("torrent-row", row_idx))
                             .relative()
-                            .h(px(38.0))
+                            .h(px(42.0))
                             .w_full()
-                            .px(px(14.0))
+                            .px(px(16.0))
                             .flex()
                             .flex_row()
                             .items_center()
                             .gap(px(10.0))
                             .border_b_1()
-                            .border_color(theme.border_subtle_color().alpha(0.45))
+                            .border_color(theme.border_subtle_color().alpha(0.55))
                             .cursor_pointer()
                             .text_size(px(12.5))
                             .text_color(theme.text_primary_color());
@@ -391,7 +391,6 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_primary_color())
                                     .child(format_size_smart(t.total_size))
@@ -408,7 +407,7 @@ impl TransguiWindow {
                                         t.percent_done,
                                         status_color,
                                         &theme,
-                                        6.0,
+                                        7.0,
                                     )))
                                     .child(
                                         div()
@@ -417,9 +416,8 @@ impl TransguiWindow {
                                             .flex()
                                             .justify_end()
                                             .whitespace_nowrap()
-                                            .font_family(MONO_FONT_FAMILY)
                                             .text_size(px(11.5))
-                                            .text_color(status_color)
+                                            .text_color(theme.text_primary_color())
                                             .child(format_percent_compact(t.percent_done)),
                                     )
                                     .into_any_element(),
@@ -441,7 +439,7 @@ impl TransguiWindow {
                                 }
                                 SortColumn::Seeds => {
                                     let seeds_str = if t.seeders_total >= 0 {
-                                        format!("{} ({})", t.peers_sending_to_us, t.seeders_total)
+                                        format!("{}/{}", t.peers_sending_to_us, t.seeders_total)
                                     } else {
                                         format!("{}", t.peers_sending_to_us)
                                     };
@@ -452,7 +450,6 @@ impl TransguiWindow {
                                         .items_center()
                                         .justify_end()
                                         .whitespace_nowrap()
-                                        .font_family(MONO_FONT_FAMILY)
                                         .text_size(px(12.0))
                                         .text_color(theme.text_primary_color())
                                         .child(seeds_str)
@@ -461,7 +458,7 @@ impl TransguiWindow {
                                 SortColumn::Peers => {
                                     let peers_str = if t.leechers_total >= 0 {
                                         format!(
-                                            "{} ({})",
+                                            "{}/{}",
                                             t.peers_getting_from_us, t.leechers_total
                                         )
                                     } else {
@@ -474,7 +471,6 @@ impl TransguiWindow {
                                         .items_center()
                                         .justify_end()
                                         .whitespace_nowrap()
-                                        .font_family(MONO_FONT_FAMILY)
                                         .text_size(px(12.0))
                                         .text_color(theme.text_primary_color())
                                         .child(peers_str)
@@ -487,12 +483,14 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(if t.rate_download > 0 {
                                         theme.status_downloading_color()
                                     } else {
                                         theme.text_muted_color()
+                                    })
+                                    .when(t.rate_download > 0, |d| {
+                                        d.font_weight(gpui::FontWeight::MEDIUM)
                                     })
                                     .child(format_speed_table(t.rate_download))
                                     .into_any_element(),
@@ -503,12 +501,14 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(if t.rate_upload > 0 {
                                         theme.status_seeding_color()
                                     } else {
                                         theme.text_muted_color()
+                                    })
+                                    .when(t.rate_upload > 0, |d| {
+                                        d.font_weight(gpui::FontWeight::MEDIUM)
                                     })
                                     .child(format_speed_table(t.rate_upload))
                                     .into_any_element(),
@@ -519,10 +519,9 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_muted_color())
-                                    .child(format_eta(t.eta_seconds))
+                                    .child(format_eta_table(t.eta_seconds))
                                     .into_any_element(),
                                 SortColumn::Ratio => div()
                                     .w(px(col_cfg.width))
@@ -531,7 +530,6 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_primary_color())
                                     .child(format_ratio(t.upload_ratio))
@@ -543,7 +541,6 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_primary_color())
                                     .child(format_size_smart(t.uploaded_ever))
@@ -555,7 +552,6 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_primary_color())
                                     .child(format_size_smart(t.downloaded_ever))
@@ -567,7 +563,6 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_muted_color())
                                     .child(format_size_smart(t.left_until_done))
@@ -579,7 +574,6 @@ impl TransguiWindow {
                                     .items_center()
                                     .justify_end()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(12.0))
                                     .text_color(theme.text_muted_color())
                                     .child(format!("{}", t.queue_position + 1))
@@ -590,7 +584,6 @@ impl TransguiWindow {
                                     .flex()
                                     .items_center()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(11.5))
                                     .text_color(theme.text_muted_color())
                                     .child(format_timestamp(t.added_date))
@@ -601,7 +594,6 @@ impl TransguiWindow {
                                     .flex()
                                     .items_center()
                                     .whitespace_nowrap()
-                                    .font_family(MONO_FONT_FAMILY)
                                     .text_size(px(11.5))
                                     .text_color(theme.text_muted_color())
                                     .child(format_timestamp(t.done_date))
@@ -661,7 +653,8 @@ impl TransguiWindow {
             .bg(theme.bg_surface_color())
             .border_1()
             .border_color(theme.border_subtle_color())
-            .rounded(px(10.0))
+            .rounded(px(14.0))
+            .shadow_sm()
             .overflow_hidden()
             .child(header_bar)
             .child(body)

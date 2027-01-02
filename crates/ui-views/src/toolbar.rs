@@ -1,153 +1,232 @@
 use core_model::{DefaultDarkVariant, SkinGroup, ThemeId, UiLanguage};
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, MouseButton, MouseDownEvent, Stateful, div, px};
-use ui_kit::{
-    MONO_FONT_FAMILY, ThemeTokens, ThemeTokensExt, UiIcon, keycap, render_ui_icon, status_pill,
-};
+use gpui::{AnyElement, Context, MouseButton, MouseDownEvent, div, px};
+use ui_kit::{MONO_FONT_FAMILY, ThemeTokens, ThemeTokensExt, UiIcon, keycap, render_ui_icon};
 
 use crate::i18n::tr;
 use crate::window::{ActiveInput, ContextSubmenu, TopMenu, TransguiWindow};
 
 impl TransguiWindow {
-    fn toolbar_action_btn(
+    fn pill_icon_btn(
         &mut self,
         id: &'static str,
         icon: UiIcon,
-        label: &'static str,
         active: bool,
+        accent_tint: bool,
         theme: &ThemeTokens,
         cx: &mut Context<Self>,
-    ) -> Stateful<gpui::Div> {
-        let icon_hex = if active {
+    ) -> gpui::Stateful<gpui::Div> {
+        let icon_hex = if active || accent_tint {
             theme.accent_primary
         } else {
             theme.text_primary
         };
-        let label_color = if active {
-            theme.accent_primary_color()
-        } else {
-            theme.text_muted_color()
-        };
-        let svg_el = render_ui_icon(icon, icon_hex, 17.0, &mut self.icon_cache, cx);
-
+        let svg_el = render_ui_icon(icon, icon_hex, 16.0, &mut self.icon_cache, cx);
         let mut btn = div()
             .id(id)
-            .h(px(46.0))
-            .min_w(px(52.0))
-            .px(px(8.0))
-            .rounded(px(7.0))
+            .size(px(32.0))
+            .rounded_full()
             .flex()
-            .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(4.0))
             .flex_shrink_0()
             .cursor_pointer()
             .hover(|s| s.bg(theme.bg_row_hover_color()))
-            .child(svg_el)
-            .child(
-                div()
-                    .text_size(px(10.5))
-                    .whitespace_nowrap()
-                    .text_color(label_color)
-                    .child(label),
-            );
+            .child(svg_el);
         if active {
             btn = btn.bg(theme.bg_row_selected_color());
         }
         btn
     }
 
-    pub(crate) fn render_toolbar(
+    /// 图1样式：顶部居中白色圆胶囊（聚合搜索 + 日夜切换 + 换皮肤 + 齿轮设置）
+    pub(crate) fn render_center_toolbar_pill(
         &mut self,
         theme: &ThemeTokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let lang = self.lang();
-        let divider = |theme: &ThemeTokens| {
-            div()
-                .w(px(1.0))
-                .h(px(28.0))
-                .mx(px(4.0))
-                .flex_shrink_0()
-                .bg(theme.border_subtle_color().alpha(0.75))
-        };
+        let search_focused = self.active_input == ActiveInput::Search;
+        let search_empty = self.state.search_query.is_empty();
+        let search_expanded = search_focused || !search_empty;
 
-        let chevron = render_ui_icon(
-            UiIcon::ChevronDown,
-            theme.text_muted,
-            13.0,
+        let search_circle_icon = render_ui_icon(
+            UiIcon::Search,
+            if search_expanded {
+                theme.text_muted
+            } else if theme.is_dark {
+                theme.text_primary
+            } else {
+                theme.bg_surface
+            },
+            15.0,
             &mut self.icon_cache,
             cx,
         );
-        let profile_name = self.state.active_profile().name;
 
-        let btn_add = self
-            .toolbar_action_btn(
-                "btn-add",
-                UiIcon::Plus,
-                tr(lang, "Add Torrent", "添加种子"),
+        let search_slot: AnyElement = if search_expanded {
+            let search_canvas = self.render_selectable_text_canvas(
+                ActiveInput::Search,
+                &self.state.search_query,
+                tr(lang, "Search torrents...", "搜索种子 / Hash / 标签..."),
+                false,
+                theme,
+            );
+            let mut box_el = div()
+                .id("toolbar-search")
+                .w(px(210.0))
+                .h(px(32.0))
+                .px(px(10.0))
+                .rounded_full()
+                .bg(theme.bg_elevated_color())
+                .border_1()
+                .border_color(if search_focused {
+                    theme.accent_primary_color()
+                } else {
+                    theme.border_subtle_color()
+                })
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .cursor_text()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, ev: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.handle_text_input_mouse_down(ActiveInput::Search, ev, window, cx);
+                    }),
+                )
+                .child(search_circle_icon)
+                .child(search_canvas);
+
+            if !search_empty {
+                box_el = box_el.child(
+                    div()
+                        .id("btn-clear-search")
+                        .cursor_pointer()
+                        .text_size(px(13.0))
+                        .text_color(theme.text_muted_color())
+                        .hover(|s| s.text_color(theme.text_primary_color()))
+                        .child("×")
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.state.search_query.clear();
+                            this.text_edit.borrow_mut().set_cursor_to_end("");
+                            this.active_input = ActiveInput::None;
+                            cx.notify();
+                        })),
+                );
+            }
+            box_el.child(keycap("Esc", theme)).into_any_element()
+        } else {
+            div()
+                .id("btn-search-expand")
+                .size(px(32.0))
+                .rounded_full()
+                .bg(if theme.is_dark {
+                    theme.accent_primary_color()
+                } else {
+                    theme.text_primary_color()
+                })
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .cursor_pointer()
+                .hover(|s| s.opacity(0.9))
+                .child(search_circle_icon)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.close_all_popups();
+                        this.focus_input(ActiveInput::Search, false);
+                        this.focus_handle.focus(window, cx);
+                        cx.notify();
+                    }),
+                )
+                .into_any_element()
+        };
+
+        let sun_icon = render_ui_icon(
+            UiIcon::Sun,
+            if theme.is_dark {
+                theme.text_muted
+            } else {
+                theme.text_primary
+            },
+            14.0,
+            &mut self.icon_cache,
+            cx,
+        );
+        let moon_icon = render_ui_icon(
+            UiIcon::Moon,
+            if theme.is_dark {
+                theme.text_primary
+            } else {
+                theme.text_muted
+            },
+            14.0,
+            &mut self.icon_cache,
+            cx,
+        );
+        let day_night_btn = div()
+            .id("btn-day-night")
+            .h(px(32.0))
+            .px(px(3.0))
+            .rounded_full()
+            .bg(theme.bg_elevated_color().alpha(0.65))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(2.0))
+            .cursor_pointer()
+            .hover(|s| s.opacity(0.9))
+            .child(
+                div()
+                    .size(px(26.0))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(!theme.is_dark, |d| d.bg(theme.bg_surface_color()).shadow_sm())
+                    .child(sun_icon),
+            )
+            .child(
+                div()
+                    .size(px(26.0))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(theme.is_dark, |d| d.bg(theme.bg_surface_color()).shadow_sm())
+                    .child(moon_icon),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_dark_light(cx)));
+
+        let btn_skin = self
+            .pill_icon_btn(
+                "btn-skin-group",
+                UiIcon::Theme,
+                self.skin_menu_open,
                 false,
                 theme,
                 cx,
             )
-            .on_click(cx.listener(|this, _, _, cx| this.open_add_modal(cx)));
-        let btn_start = self
-            .toolbar_action_btn(
-                "btn-start",
-                UiIcon::Play,
-                tr(lang, "Start", "开始"),
-                false,
-                theme,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.start_selected(cx)));
-        let btn_pause = self
-            .toolbar_action_btn(
-                "btn-pause",
-                UiIcon::Pause,
-                tr(lang, "Pause", "暂停"),
-                false,
-                theme,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.stop_selected(cx)));
-        let btn_remove = self
-            .toolbar_action_btn(
-                "btn-remove",
-                UiIcon::Close,
-                tr(lang, "Remove", "删除"),
-                false,
-                theme,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.open_remove_modal(cx)));
-        let btn_q_up = self
-            .toolbar_action_btn(
-                "btn-q-up",
-                UiIcon::QueueUp,
-                tr(lang, "Queue Up", "上移队列"),
-                false,
-                theme,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.queue_move_selected(true, cx)));
-        let btn_q_down = self
-            .toolbar_action_btn(
-                "btn-q-down",
-                UiIcon::QueueDown,
-                tr(lang, "Queue Down", "下移队列"),
-                false,
-                theme,
-                cx,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.queue_move_selected(false, cx)));
+            .on_click(cx.listener(|this, _, _, cx| {
+                let was = this.skin_menu_open;
+                this.close_all_popups();
+                this.skin_menu_open = !was;
+                cx.notify();
+            }));
+
         let btn_settings = self
-            .toolbar_action_btn(
+            .pill_icon_btn(
                 "btn-settings",
                 UiIcon::Settings,
-                tr(lang, "Settings", "设置"),
                 self.settings_menu_open,
+                false,
                 theme,
                 cx,
             )
@@ -158,249 +237,34 @@ impl TransguiWindow {
                 cx.notify();
             }));
 
-        let left = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(2.0))
-            .flex_shrink_0()
-            .child(
-                div()
-                    .id("btn-server-menu")
-                    .h(px(34.0))
-                    .min_w(px(92.0))
-                    .px(px(12.0))
-                    .mr(px(4.0))
-                    .rounded(px(7.0))
-                    .border_1()
-                    .cursor_pointer()
-                    .text_size(px(12.5))
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .bg(theme.bg_elevated_color())
-                    .border_color(theme.border_subtle_color())
-                    .text_color(theme.text_primary_color())
-                    .hover(|s| s.border_color(theme.accent_primary_color().alpha(0.6)))
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(10.0))
-                    .flex_shrink_0()
-                    .whitespace_nowrap()
-                    .child(profile_name)
-                    .child(chevron)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let was = this.server_menu_open;
-                        this.close_all_popups();
-                        this.server_menu_open = !was;
-                        cx.notify();
-                    })),
-            )
-            .child(divider(theme))
-            .child(btn_add)
-            .child(btn_start)
-            .child(btn_pause)
-            .child(btn_remove)
-            .child(divider(theme))
-            .child(btn_q_up)
-            .child(btn_q_down)
-            .child(divider(theme))
-            .child(btn_settings);
-
-        let search_focused = self.active_input == ActiveInput::Search;
-        let search_empty = self.state.search_query.is_empty();
-        let search_icon =
-            render_ui_icon(UiIcon::Search, theme.text_muted, 14.0, &mut self.icon_cache, cx);
-        let search_canvas = self.render_selectable_text_canvas(
-            ActiveInput::Search,
-            &self.state.search_query,
-            tr(lang, "Search torrents...", "搜索种子 / Hash / 标签..."),
-            false,
-            theme,
-        );
-
-        let mut search = div()
-            .id("toolbar-search")
-            .flex_1()
-            .min_w(px(170.0))
-            .max_w(px(280.0))
-            .h(px(34.0))
-            .px(px(10.0))
-            .rounded(px(8.0))
-            .bg(if theme.is_dark {
-                theme.bg_canvas_color()
-            } else {
-                theme.bg_elevated_color()
-            })
-            .border_1()
-            .border_color(if search_focused {
-                theme.accent_primary_color()
-            } else {
-                theme.border_subtle_color()
-            })
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(7.0))
-            .cursor_text()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, ev: &MouseDownEvent, window, cx| {
-                    this.handle_text_input_mouse_down(ActiveInput::Search, ev, window, cx);
-                }),
-            )
-            .child(search_icon)
-            .child(search_canvas);
-
-        if !search_empty {
-            search = search.child(
-                div()
-                    .id("btn-clear-search")
-                    .cursor_pointer()
-                    .text_size(px(13.0))
-                    .text_color(theme.text_muted_color())
-                    .hover(|s| s.text_color(theme.text_primary_color()))
-                    .child("×")
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.state.search_query.clear();
-                        this.text_edit.borrow_mut().set_cursor_to_end("");
-                        cx.notify();
-                    })),
-            );
-        }
-        let search = search.child(keycap("Ctrl+K", theme));
-
-        let day_night_icon = render_ui_icon(
-            if theme.is_dark {
-                UiIcon::Moon
-            } else {
-                UiIcon::Sun
-            },
-            theme.text_primary,
-            17.0,
-            &mut self.icon_cache,
-            cx,
-        );
-        let theme_icon = render_ui_icon(
-            UiIcon::Theme,
-            if self.skin_menu_open {
-                theme.accent_primary
-            } else {
-                theme.text_primary
-            },
-            17.0,
-            &mut self.icon_cache,
-            cx,
-        );
-
-        let is_connecting = !self.state.manually_disconnected
-            && !self.state.connected
-            && self.is_polling
-            && self.consecutive_poll_errors == 0;
-        let conn_label = if self.state.manually_disconnected {
-            tr(lang, "Disconnected", "已断开")
-        } else if self.state.connected {
-            tr(lang, "Connected", "已连接")
-        } else if is_connecting {
-            tr(lang, "Connecting...", "连接中...")
-        } else {
-            tr(lang, "Offline", "离线")
+        let sep = || {
+            div()
+                .w(px(1.0))
+                .h(px(18.0))
+                .mx(px(3.0))
+                .flex_shrink_0()
+                .bg(theme.border_subtle_color().alpha(0.75))
         };
-        let conn_dot_color = if self.state.connected {
-            theme.status_seeding_color()
-        } else if is_connecting {
-            theme.accent_primary_color()
-        } else if self.state.manually_disconnected {
-            theme.text_muted_color()
-        } else {
-            theme.status_error_color()
-        };
-
-        let right = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(8.0))
-            .flex_shrink_0()
-            .child(
-                div()
-                    .id("btn-day-night")
-                    .w(px(32.0))
-                    .h(px(32.0))
-                    .rounded(px(7.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(theme.bg_row_hover_color()))
-                    .child(day_night_icon)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_dark_light(cx))),
-            )
-            .child(
-                div()
-                    .id("btn-conn-pill")
-                    .cursor_pointer()
-                    .child(status_pill(conn_label, conn_dot_color, theme))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if this.state.manually_disconnected {
-                            this.reconnect_server(cx);
-                        } else if this.state.connected {
-                            this.trigger_poll(cx);
-                        } else {
-                            this.open_connection_manager_modal(cx);
-                        }
-                    })),
-            )
-            .child(
-                div()
-                    .id("btn-skin-group")
-                    .relative()
-                    .w(px(32.0))
-                    .h(px(32.0))
-                    .rounded(px(7.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .when(self.skin_menu_open, |d| d.bg(theme.bg_row_selected_color()))
-                    .hover(|s| s.bg(theme.bg_row_hover_color()))
-                    .child(theme_icon)
-                    .child(
-                        div()
-                            .absolute()
-                            .bottom(px(5.0))
-                            .right(px(5.0))
-                            .size(px(6.0))
-                            .rounded_full()
-                            .bg(theme.accent_primary_color()),
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let was = this.skin_menu_open;
-                        this.close_all_popups();
-                        this.skin_menu_open = !was;
-                        cx.notify();
-                    })),
-            );
 
         div()
-            .h(px(60.0))
-            .mx(px(12.0))
-            .mt(px(2.0))
-            .flex_shrink_0()
+            .id("center-toolbar-pill")
+            .h(px(42.0))
+            .px(px(6.0))
+            .rounded_full()
             .bg(theme.bg_surface_color())
             .border_1()
             .border_color(theme.border_subtle_color())
-            .rounded(px(10.0))
-            .px(px(14.0))
+            .shadow_sm()
             .flex()
             .flex_row()
             .items_center()
-            .justify_between()
-            .gap(px(12.0))
-            .child(left)
-            .child(search)
-            .child(right)
+            .gap(px(4.0))
+            .flex_shrink_0()
+            .child(search_slot)
+            .child(sep())
+            .child(day_night_btn)
+            .child(btn_skin)
+            .child(btn_settings)
     }
 
     pub(crate) fn render_dropdowns(
@@ -424,10 +288,24 @@ impl TransguiWindow {
             .id("dropdown-backdrop")
             .absolute()
             .inset_0()
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.close_all_popups();
-                cx.notify();
-            }))
+            .size_full()
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.close_all_popups();
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _, _, cx| {
+                    this.close_all_popups();
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            )
             .into_any_element()];
 
         // 0. 顶部经典 4 菜单栏下拉（Torrent / 查看(V) / 工具(O) / 帮助(H)）
@@ -469,8 +347,8 @@ impl TransguiWindow {
                     div()
                         .id("top-menu-torrent-panel")
                         .absolute()
-                        .top(px(34.0))
-                        .left(px(116.0))
+                        .top(px(72.0))
+                        .left(px(54.0))
                         .w(px(252.0))
                         .max_h(px(580.0))
                         .overflow_y_scroll()
@@ -483,6 +361,8 @@ impl TransguiWindow {
                         .flex()
                         .flex_col()
                         .gap(px(1.0))
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             m_item(
@@ -725,8 +605,8 @@ impl TransguiWindow {
                     div()
                         .id("top-menu-view-panel")
                         .absolute()
-                        .top(px(34.0))
-                        .left(px(176.0))
+                        .top(px(72.0))
+                        .left(px(108.0))
                         .w(px(244.0))
                         .bg(theme.bg_surface_color())
                         .border_1()
@@ -737,6 +617,8 @@ impl TransguiWindow {
                         .flex()
                         .flex_col()
                         .gap(px(1.0))
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             m_item("vm-refresh", tr(lang, "Refresh (F5)", "刷新 (F5)").into(), false)
@@ -901,8 +783,8 @@ impl TransguiWindow {
                     div()
                         .id("top-menu-tools-panel")
                         .absolute()
-                        .top(px(34.0))
-                        .left(px(236.0))
+                        .top(px(72.0))
+                        .left(px(148.0))
                         .w(px(248.0))
                         .bg(theme.bg_surface_color())
                         .border_1()
@@ -913,6 +795,8 @@ impl TransguiWindow {
                         .flex()
                         .flex_col()
                         .gap(px(1.0))
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             m_item(
@@ -1005,8 +889,8 @@ impl TransguiWindow {
                 TopMenu::Help => div()
                     .id("top-menu-help-panel")
                     .absolute()
-                    .top(px(34.0))
-                    .left(px(296.0))
+                    .top(px(72.0))
+                    .left(px(188.0))
                     .w(px(220.0))
                     .bg(theme.bg_surface_color())
                     .border_1()
@@ -1017,6 +901,8 @@ impl TransguiWindow {
                     .flex()
                     .flex_col()
                     .gap(px(1.0))
+                    .occlude()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(|_, _, cx| cx.stop_propagation())
                     .child(
                         m_item(
@@ -1074,8 +960,8 @@ impl TransguiWindow {
             let mut panel = div()
                 .id("skin-dropdown-panel")
                 .absolute()
-                .top(px(98.0))
-                .right(px(14.0))
+                .top(px(68.0))
+                .left((viewport.width * 0.5 - px(146.0)).max(px(220.0)))
                 .w(px(292.0))
                 .max_h(px(540.0))
                 .overflow_y_scroll()
@@ -1088,6 +974,8 @@ impl TransguiWindow {
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(|_, _, cx| cx.stop_propagation());
 
             panel = panel.child(
@@ -1295,8 +1183,8 @@ impl TransguiWindow {
             let mut panel = div()
                 .id("server-dropdown-panel")
                 .absolute()
-                .top(px(98.0))
-                .left(px(14.0))
+                .top(px(122.0))
+                .left(px(12.0))
                 .w(px(276.0))
                 .max_h(px(460.0))
                 .overflow_y_scroll()
@@ -1309,6 +1197,8 @@ impl TransguiWindow {
                 .flex()
                 .flex_col()
                 .gap(px(3.0))
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(|_, _, cx| cx.stop_propagation());
 
             panel = panel.child(
@@ -1602,6 +1492,8 @@ impl TransguiWindow {
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(|_, _, cx| cx.stop_propagation())
                 .child(div().flex().flex_row().gap(px(8.0)).child(dl_col).child(ul_col))
                 .child(div().h(px(1.0)).w_full().bg(theme.border_subtle_color()))
@@ -1661,8 +1553,8 @@ impl TransguiWindow {
             let panel = div()
                 .id("settings-dropdown-panel")
                 .absolute()
-                .top(px(98.0))
-                .left(px(430.0))
+                .top(px(68.0))
+                .left((viewport.width * 0.5 - px(100.0)).max(px(240.0)))
                 .w(px(248.0))
                 .max_h(px(540.0))
                 .overflow_y_scroll()
@@ -1675,6 +1567,8 @@ impl TransguiWindow {
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(|_, _, cx| cx.stop_propagation())
                 .child(
                     item(
@@ -1807,6 +1701,8 @@ impl TransguiWindow {
                 .flex()
                 .flex_col()
                 .gap(px(1.0))
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(|_, _, cx| cx.stop_propagation());
 
             if sel_count > 1 {
@@ -2171,7 +2067,9 @@ impl TransguiWindow {
                             .flex()
                             .flex_col()
                             .gap(px(1.0))
-                            .on_click(|_, _, cx| cx.stop_propagation())
+                            .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .on_click(|_, _, cx| cx.stop_propagation())
                             .child(sub_item("sub-prio-hi", mark(1, tr(lang, "High", "高"))).on_click(
                                 cx.listener(|this, _, _, cx| {
                                     this.set_bandwidth_priority_selected(1, cx);
@@ -2205,6 +2103,8 @@ impl TransguiWindow {
                         .flex()
                         .flex_col()
                         .gap(px(1.0))
+                        .occlude()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             sub_item("sub-q-top", tr(lang, "Move top", "移到最前").into())

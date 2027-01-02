@@ -1,5 +1,9 @@
+use std::f32::consts::TAU;
+
 use gpui::prelude::*;
-use gpui::{Context, MouseButton, MouseDownEvent, SharedString, div, img, px};
+use gpui::{
+    Context, MouseButton, MouseDownEvent, PathBuilder, SharedString, canvas, div, img, point, px,
+};
 use ui_kit::{MONO_FONT_FAMILY, ThemeTokens, ThemeTokensExt, progress_bar};
 
 use app_state::format::{
@@ -29,66 +33,76 @@ impl TransguiWindow {
         let inspector_height = self.inspector_height;
 
         let tab_bar = div()
-            .h(px(38.0))
+            .h(px(42.0))
             .w_full()
             .flex_shrink_0()
-            .px(px(16.0))
-            .border_b_1()
-            .border_color(theme.border_subtle_color())
+            .px(px(14.0))
+            .when(active_tab != InspectorTab::General, |d| {
+                d.border_b_1().border_color(theme.border_subtle_color())
+            })
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(24.0))
-            .children(InspectorTab::all().into_iter().map(|tab| {
-                let is_active = active_tab == tab;
-                let suffix = match (&detail, tab) {
-                    (Some(d), InspectorTab::Tracker) if !d.trackers.is_empty() => {
-                        format!(" ({})", d.trackers.len())
-                    }
-                    (Some(d), InspectorTab::Peers) if !d.peers.is_empty() => {
-                        format!(" ({})", d.peers.len())
-                    }
-                    (Some(d), InspectorTab::Files) if !d.files.is_empty() => {
-                        format!(" ({})", d.files.len())
-                    }
-                    _ => String::new(),
-                };
-                let base_label = match lang {
-                    UiLanguage::English => tab.label_en(),
-                    UiLanguage::Chinese => tab.label_zh(),
-                };
-                let label = format!("{}{}", base_label, suffix);
+            .child(
                 div()
-                    .id(SharedString::from(format!("inspector-tab-{:?}", tab)))
-                    .h_full()
+                    .p(px(3.0))
+                    .rounded_full()
+                    .bg(theme.bg_elevated_color())
+                    .border_1()
+                    .border_color(theme.border_subtle_color().alpha(0.6))
                     .flex()
+                    .flex_row()
                     .items_center()
-                    .border_b_2()
-                    .border_color(if is_active {
-                        theme.accent_primary_color()
-                    } else {
-                        theme.bg_surface_color().alpha(0.0)
-                    })
-                    .text_size(px(12.5))
-                    .font_weight(if is_active {
-                        gpui::FontWeight::MEDIUM
-                    } else {
-                        gpui::FontWeight::NORMAL
-                    })
-                    .text_color(if is_active {
-                        theme.text_primary_color()
-                    } else {
-                        theme.text_muted_color()
-                    })
-                    .hover(|s| s.text_color(theme.text_primary_color()))
-                    .cursor_pointer()
-                    .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.state.active_tab = tab;
-                        this.fetch_detail_for_selected(cx);
-                        cx.notify();
-                    }))
-            }));
+                    .gap(px(2.0))
+                    .children(InspectorTab::all().into_iter().map(|tab| {
+                        let is_active = active_tab == tab;
+                        let suffix = match (&detail, tab) {
+                            (Some(d), InspectorTab::Tracker) if !d.trackers.is_empty() => {
+                                format!(" ({})", d.trackers.len())
+                            }
+                            (Some(d), InspectorTab::Peers) if !d.peers.is_empty() => {
+                                format!(" ({})", d.peers.len())
+                            }
+                            (Some(d), InspectorTab::Files) if !d.files.is_empty() => {
+                                format!(" ({})", d.files.len())
+                            }
+                            _ => String::new(),
+                        };
+                        let base_label = match lang {
+                            UiLanguage::English => tab.label_en(),
+                            UiLanguage::Chinese => tab.label_zh(),
+                        };
+                        let label = format!("{}{}", base_label, suffix);
+                        div()
+                            .id(SharedString::from(format!("inspector-tab-{:?}", tab)))
+                            .h(px(26.0))
+                            .px(px(12.0))
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .cursor_pointer()
+                            .text_size(px(12.0))
+                            .when(is_active, |d| {
+                                d.bg(if theme.is_dark {
+                                    theme.accent_primary_color()
+                                } else {
+                                    theme.text_primary_color()
+                                })
+                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .text_color(theme.text_on_accent_color())
+                            })
+                            .when(!is_active, |d| {
+                                d.text_color(theme.text_muted_color())
+                                    .hover(|s| s.text_color(theme.text_primary_color()))
+                            })
+                            .child(label)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.state.active_tab = tab;
+                                this.fetch_detail_for_selected(cx);
+                                cx.notify();
+                            }))
+                    })),
+            );
 
         let kv_row = |label: &'static str, value: String, mono: bool, theme: &ThemeTokens| {
             let mut val_div = div()
@@ -157,10 +171,10 @@ impl TransguiWindow {
             .min_h_0()
             .overflow_y_scroll()
             .px(px(16.0))
-            .py(px(12.0))
+            .py(px(10.0))
             .flex()
             .flex_col()
-            .gap(px(12.0));
+            .gap(px(10.0));
 
         if let Some(t) = selected {
             match active_tab {
@@ -232,7 +246,7 @@ impl TransguiWindow {
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .gap(px(8.0))
+                        .gap(px(6.0))
                         .child(kv_row(tr(lang, "Status", "状态"), status_detail, false, theme))
                         .child(kv_row(
                             tr(lang, "Uploaded", "已上传"),
@@ -271,7 +285,7 @@ impl TransguiWindow {
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .gap(px(8.0))
+                        .gap(px(6.0))
                         .child(kv_row("Tracker", tracker_url, true, theme))
                         .child(kv_row(
                             tr(lang, "Save Path", "保存路径"),
@@ -297,22 +311,38 @@ impl TransguiWindow {
                     }
 
                     content = content
-                        .child(progress_bar(
-                            t.percent_done,
-                            theme.status_color(t.status),
-                            theme,
-                            7.0,
-                        ))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(px(12.0))
+                                .w_full()
+                                .child(div().flex_1().child(progress_bar(
+                                    t.percent_done,
+                                    theme.status_color(t.status),
+                                    theme,
+                                    7.0,
+                                )))
+                                .child(
+                                    div()
+                                        .text_size(px(12.0))
+                                        .font_weight(gpui::FontWeight::MEDIUM)
+                                        .text_color(theme.text_primary_color())
+                                        .child(format_percent(t.percent_done)),
+                                ),
+                        )
                         .child(
                             div()
                                 .flex()
                                 .flex_row()
                                 .items_start()
-                                .gap(px(36.0))
+                                .gap(px(24.0))
                                 .w_full()
                                 .child(left_col)
                                 .child(right_col),
                         );
+
 
                     if !t.error_string.is_empty() {
                         content = content.child(
@@ -833,7 +863,6 @@ impl TransguiWindow {
                                                 .flex_shrink_0()
                                                 .flex()
                                                 .justify_end()
-                                                .font_family(MONO_FONT_FAMILY)
                                                 .text_color(if p.rate_to_peer > 0 {
                                                     theme.status_seeding_color()
                                                 } else {
@@ -847,7 +876,6 @@ impl TransguiWindow {
                                                 .flex_shrink_0()
                                                 .flex()
                                                 .justify_end()
-                                                .font_family(MONO_FONT_FAMILY)
                                                 .text_color(if p.rate_to_client > 0 {
                                                     theme.status_downloading_color()
                                                 } else {
@@ -1276,19 +1304,235 @@ impl TransguiWindow {
                     .bg(theme.border_subtle_color()),
             );
 
-        let panel = div()
-            .h(px(inspector_height))
-            .w_full()
-            .flex_shrink_0()
-            .bg(theme.bg_surface_color())
-            .border_1()
-            .border_color(theme.border_subtle_color())
-            .rounded(px(10.0))
-            .overflow_hidden()
-            .flex()
-            .flex_col()
-            .child(tab_bar)
-            .child(content);
+        let right_chart_pane = if active_tab == InspectorTab::General {
+            let history: Vec<(u64, u64)> = self.speed_history.iter().copied().collect();
+            let peak_g = history
+                .iter()
+                .map(|(d, u)| (*d).max(*u))
+                .max()
+                .unwrap_or(0)
+                .max(64 * 1024);
+            let (cur_dl, cur_ul) = self.state.total_speeds();
+            let dl_lbl = if cur_dl > 0 {
+                format_speed_table(cur_dl)
+            } else {
+                "0".into()
+            };
+            let ul_lbl = if cur_ul > 0 {
+                format_speed_table(cur_ul)
+            } else {
+                "0".into()
+            };
+            let grid_c = theme.border_subtle_color().alpha(0.5);
+            let dl_c = theme.accent_primary_color();
+            let ul_c = theme.status_seeding_color();
+            let dot_fill = theme.bg_surface_color();
+
+            let graph_canvas = canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    let w = f32::from(bounds.size.width);
+                    let h = f32::from(bounds.size.height);
+                    let x0 = f32::from(bounds.origin.x);
+                    let y0 = f32::from(bounds.origin.y);
+                    let gw = w;
+                    let gh = h;
+
+                    // 4x5 faint grid
+                    let mut grid = PathBuilder::stroke(px(1.0));
+                    for i in 1..4 {
+                        let gx = x0 + gw * (i as f32 / 4.0);
+                        grid.move_to(point(px(gx), px(y0)));
+                        grid.line_to(point(px(gx), px(y0 + gh)));
+                    }
+                    for j in 1..5 {
+                        let gy = y0 + gh * (j as f32 / 5.0);
+                        grid.move_to(point(px(x0), px(gy)));
+                        grid.line_to(point(px(x0 + gw), px(gy)));
+                    }
+                    if let Ok(path) = grid.build() {
+                        window.paint_path(path, grid_c);
+                    }
+
+                    let n = history.len();
+                    if n >= 2 {
+                        let smooth = |vals: &Vec<u64>| -> Vec<f32> {
+                            let mut out = Vec::with_capacity(vals.len());
+                            for i in 0..vals.len() {
+                                let prev = vals[i.saturating_sub(1)] as f32;
+                                let cur = vals[i] as f32;
+                                let next = vals
+                                    .get(i + 1)
+                                    .map(|v| *v as f32)
+                                    .unwrap_or(vals[vals.len() - 1] as f32);
+                                out.push((prev + cur * 2.0 + next) / 4.0);
+                            }
+                            out
+                        };
+                        let ul_smooth = smooth(&history.iter().map(|(_, u)| *u).collect());
+                        let dl_smooth = smooth(&history.iter().map(|(d, _)| *d).collect());
+
+                        let mut paint_series = |vals: &Vec<f32>, col: gpui::Rgba| {
+                            let m = vals.len();
+                            let pad_y = 6.0_f32;
+                            let plot_h = (gh - pad_y * 2.0).max(8.0);
+                            let pts: Vec<(f32, f32)> = vals
+                                .iter()
+                                .enumerate()
+                                .map(|(i, v)| {
+                                    let px_x = x0 + gw * (i as f32 / (m - 1).max(1) as f32);
+                                    let norm = (*v / (peak_g as f32)).clamp(0.0, 1.0);
+                                    let px_y = y0 + pad_y + plot_h * (1.0 - norm);
+                                    (px_x, px_y)
+                                })
+                                .collect();
+
+                            // Catmull-Rom 平滑插值，还原图2的流畅曲线
+                            let sub = 8usize;
+                            let mut pb = PathBuilder::stroke(px(2.4));
+                            let mut last_pt = point(px(pts[0].0), px(pts[0].1));
+                            pb.move_to(last_pt);
+                            for i in 0..pts.len() - 1 {
+                                let p0 = pts[i.saturating_sub(1)];
+                                let p1 = pts[i];
+                                let p2 = pts[i + 1];
+                                let p3 = pts[(i + 2).min(pts.len() - 1)];
+                                for s in 1..=sub {
+                                    let t = s as f32 / sub as f32;
+                                    let t2 = t * t;
+                                    let t3 = t2 * t;
+                                    let cx_i = 0.5
+                                        * ((2.0 * p1.0)
+                                            + (-p0.0 + p2.0) * t
+                                            + (2.0 * p0.0 - 5.0 * p1.0 + 4.0 * p2.0 - p3.0) * t2
+                                            + (-p0.0 + 3.0 * p1.0 - 3.0 * p2.0 + p3.0) * t3);
+                                    let cy_i = (0.5
+                                        * ((2.0 * p1.1)
+                                            + (-p0.1 + p2.1) * t
+                                            + (2.0 * p0.1 - 5.0 * p1.1 + 4.0 * p2.1 - p3.1) * t2
+                                            + (-p0.1 + 3.0 * p1.1 - 3.0 * p2.1 + p3.1) * t3))
+                                        .clamp(y0 + pad_y, y0 + gh - pad_y);
+                                    let pt = point(px(cx_i), px(cy_i));
+                                    pb.line_to(pt);
+                                    last_pt = pt;
+                                }
+                            }
+                            if let Ok(path) = pb.build() {
+                                window.paint_path(path, col);
+                            }
+                            // Hollow ring node at latest sample
+                            let lx = f32::from(last_pt.x);
+                            let ly = f32::from(last_pt.y);
+                            let r = 4.0;
+                            let mut fb = PathBuilder::fill();
+                            let mut rb = PathBuilder::stroke(px(1.8));
+                            for i in 0..=14 {
+                                let a = (i as f32 / 14.0) * TAU;
+                                let pt = point(px(lx + a.cos() * r), px(ly + a.sin() * r));
+                                if i == 0 {
+                                    fb.move_to(pt);
+                                    rb.move_to(pt);
+                                } else {
+                                    fb.line_to(pt);
+                                    rb.line_to(pt);
+                                }
+                            }
+                            if let Ok(path) = fb.build() {
+                                window.paint_path(path, dot_fill);
+                            }
+                            if let Ok(path) = rb.build() {
+                                window.paint_path(path, col);
+                            }
+                        };
+                        paint_series(&ul_smooth, ul_c);
+                        paint_series(&dl_smooth, dl_c);
+                    }
+                },
+            )
+            .flex_1()
+            .w_full();
+
+            Some(
+                div()
+                    .w(px(360.0))
+                    .flex_shrink_0()
+                    .h_full()
+                    .px(px(18.0))
+                    .py(px(14.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.0))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_size(px(13.0))
+                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                                    .text_color(theme.text_primary_color())
+                                    .child(tr(lang, "Speed Chart", "速度图表")),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .text_size(px(11.0))
+                                    .child(div().text_color(dl_c).child(format!("↓ {}", dl_lbl)))
+                                    .child(div().text_color(ul_c).child(format!("↑ {}", ul_lbl))),
+                            ),
+                    )
+                    .child(graph_canvas),
+            )
+        } else {
+            None
+        };
+
+        let panel = if let Some(chart) = right_chart_pane {
+            div()
+                .h(px(inspector_height))
+                .w_full()
+                .flex_shrink_0()
+                .bg(theme.bg_surface_color())
+                .border_1()
+                .border_color(theme.border_subtle_color())
+                .rounded(px(16.0))
+                .shadow_sm()
+                .overflow_hidden()
+                .flex()
+                .flex_row()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .flex()
+                        .flex_col()
+                        .child(tab_bar)
+                        .child(content),
+                )
+                .child(div().w(px(1.0)).h_full().bg(theme.border_subtle_color()))
+                .child(chart)
+        } else {
+            div()
+                .h(px(inspector_height))
+                .w_full()
+                .flex_shrink_0()
+                .bg(theme.bg_surface_color())
+                .border_1()
+                .border_color(theme.border_subtle_color())
+                .rounded(px(16.0))
+                .shadow_sm()
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .child(tab_bar)
+                .child(content)
+        };
 
         div()
             .flex()

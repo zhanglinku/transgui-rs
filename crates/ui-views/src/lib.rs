@@ -7,8 +7,8 @@
 //! - `inspector`：可拖拽高度的 5-Tab 详情区（常规 / Tracker / 连接 / 文件 / 统计）
 //! - `statusbar`：Transmission 版本、主机地址、总上下速、可用磁盘空间、快捷键帽
 
-pub const DEFAULT_INSPECTOR_MIN_HEIGHT: f32 = 160.0;
-pub const DEFAULT_SIDEBAR_WIDTH: f32 = 216.0;
+pub const DEFAULT_INSPECTOR_MIN_HEIGHT: f32 = 236.0;
+pub const DEFAULT_SIDEBAR_WIDTH: f32 = 232.0;
 pub const STATUS_ICON_SIZE_PX: f32 = 16.0;
 
 pub mod i18n;
