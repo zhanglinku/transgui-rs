@@ -180,6 +180,8 @@ pub enum UiIcon {
     Refresh = 28,
     Eye = 29,
     EyeOff = 30,
+    Check = 31,
+    Trash = 32,
 }
 
 fn ui_icon_svg(icon: UiIcon) -> &'static str {
@@ -197,7 +199,7 @@ fn ui_icon_svg(icon: UiIcon) -> &'static str {
         UiIcon::QueueUp => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 4.8L14.2 12.6H3.8L9 4.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>"#,
         UiIcon::QueueDown => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 13.2L3.8 5.4H14.2L9 13.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>"#,
         UiIcon::SpeedLimit => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M10.1 2.8L4.5 10.1H9L7.9 15.2L13.5 7.9H9L10.1 2.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>"#,
-        UiIcon::Settings => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="2.4" stroke="currentColor" stroke-width="1.4"/><path d="M9 2.6V4.2M9 13.8V15.4M2.6 9H4.2M13.8 9H15.4M4.47 4.47L5.6 5.6M12.4 12.4L13.53 13.53M13.53 4.47L12.4 5.6M5.6 12.4L4.47 13.53" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>"#,
+        UiIcon::Settings => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>"#,
         UiIcon::Search => r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="M10.7 10.7L13.6 13.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>"#,
         UiIcon::Moon => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M13.8 11.4A5.8 5.8 0 0 1 6.6 4.2a5.8 5.8 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>"#,
         UiIcon::Sun => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="3.1" stroke="currentColor" stroke-width="1.4"/><path d="M9 2.5V4M9 14V15.5M2.5 9H4M14 9H15.5M4.4 4.4L5.5 5.5M12.5 12.5L13.6 13.6M13.6 4.4L12.5 5.5M5.5 12.5L4.4 13.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>"#,
@@ -214,6 +216,8 @@ fn ui_icon_svg(icon: UiIcon) -> &'static str {
         UiIcon::Refresh => r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M12.8 8A4.8 4.8 0 1 1 11.2 4.4M12.6 2.8V5.2H10.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>"#,
         UiIcon::Eye => r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M1.8 8C3.1 5.3 5.3 3.9 8 3.9C10.7 3.9 12.9 5.3 14.2 8C12.9 10.7 10.7 12.1 8 12.1C5.3 12.1 3.1 10.7 1.8 8Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.35"/></svg>"#,
         UiIcon::EyeOff => r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 2.5L13.5 13.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M6.4 4.2C6.9 4.0 7.4 3.9 8 3.9C10.7 3.9 12.9 5.3 14.2 8C13.7 9.1 12.9 10.0 12.0 10.7M9.6 11.8C9.1 12.0 8.6 12.1 8 12.1C5.3 12.1 3.1 10.7 1.8 8C2.4 6.8 3.2 5.8 4.2 5.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>"#,
+        UiIcon::Check => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3.8 9.4L7.3 12.9L14.2 5.6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>"#,
+        UiIcon::Trash => r#"<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12.5a2 2 0 0 0 2 1.8h5a2 2 0 0 0 2-1.8L17.5 7M10 11.5v5.5M14 11.5v5.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>"#,
     }
 }
 
